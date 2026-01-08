@@ -18,6 +18,9 @@
 			"name": "Wikimedia Community"
 		}
 	],
+	"require": {
+		"php": ">= 8.2"
+	},
 	"php-ext": {
 		"extension-name": "luasandbox"
 	}

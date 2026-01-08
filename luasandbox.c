@@ -16,16 +16,7 @@
 #include "luasandbox_timer.h"
 #include "zend_smart_str.h"
 #include "luasandbox_version.h"
-#include "luasandbox_compat.h"
 #include "luasandbox_lua_compat.h"
-
-// Compatability typedefs and defines to hide some PHP5/PHP7 differences
-typedef zend_object* object_constructor_ret_t;
-typedef size_t str_param_len_t;
-typedef zend_long long_param_t;
-typedef zval* star_param_t;
-#define compat_zend_register_internal_class_ex(ce, parent_ce) zend_register_internal_class_ex(ce, parent_ce)
-#define compat_add_assoc_string(assoc, key, val) add_assoc_string((assoc), (key), (val))
 
 #define CHECK_VALID_STATE(state) \
 	if (!state) { \
@@ -36,10 +27,10 @@ typedef zval* star_param_t;
 static PHP_GINIT_FUNCTION(luasandbox);
 static PHP_GSHUTDOWN_FUNCTION(luasandbox);
 static int luasandbox_post_deactivate();
-static object_constructor_ret_t luasandbox_new(zend_class_entry *ce);
+static zend_object * luasandbox_new(zend_class_entry *ce);
 static lua_State * luasandbox_newstate(php_luasandbox_obj * intern);
 static void luasandbox_free_storage(zend_object *object);
-static object_constructor_ret_t luasandboxfunction_new(zend_class_entry *ce);
+static zend_object * luasandboxfunction_new(zend_class_entry *ce);
 static void luasandboxfunction_free_storage(zend_object *object);
 static int luasandbox_panic(lua_State * L);
 static lua_State * luasandbox_state_from_zval(zval * this_ptr);
@@ -52,7 +43,7 @@ static int luasandbox_function_init(zval * this_ptr, php_luasandboxfunction_obj 
 static void luasandbox_function_push(php_luasandboxfunction_obj * pfunc, lua_State * pstate);
 static void luasandbox_call_helper(lua_State * L, zval * sandbox_zval,
 	php_luasandbox_obj * sandbox,
-	star_param_t args, int numArgs, zval * return_value);
+	zval * args, int numArgs, zval * return_value);
 static void luasandbox_handle_error(php_luasandbox_obj * sandbox, int status);
 static int luasandbox_dump_writer(lua_State * L, const void * p, size_t sz, void * ud);
 static zend_bool luasandbox_instanceof(
@@ -248,7 +239,7 @@ PHP_MINIT_FUNCTION(luasandbox)
 		"PERCENT", sizeof("PERCENT")-1, LUASANDBOX_PERCENT);
 
 	INIT_CLASS_ENTRY(ce, "LuaSandboxError", luasandbox_empty_methods);
-	luasandboxerror_ce = compat_zend_register_internal_class_ex(&ce, zend_ce_exception);
+	luasandboxerror_ce = zend_register_internal_class_ex(&ce, zend_ce_exception);
 	zend_declare_class_constant_long(luasandboxerror_ce,
 		"RUN", sizeof("RUN")-1, LUA_ERRRUN);
 	zend_declare_class_constant_long(luasandboxerror_ce,
@@ -261,26 +252,26 @@ PHP_MINIT_FUNCTION(luasandbox)
 		"luaTrace", sizeof("luaTrace")-1, ZEND_ACC_PUBLIC);
 
 	INIT_CLASS_ENTRY(ce, "LuaSandboxRuntimeError", luasandbox_empty_methods);
-	luasandboxruntimeerror_ce = compat_zend_register_internal_class_ex(&ce, luasandboxerror_ce);
+	luasandboxruntimeerror_ce = zend_register_internal_class_ex(&ce, luasandboxerror_ce);
 
 	INIT_CLASS_ENTRY(ce, "LuaSandboxFatalError", luasandbox_empty_methods);
-	luasandboxfatalerror_ce = compat_zend_register_internal_class_ex(&ce, luasandboxerror_ce);
+	luasandboxfatalerror_ce = zend_register_internal_class_ex(&ce, luasandboxerror_ce);
 
 	INIT_CLASS_ENTRY(ce, "LuaSandboxSyntaxError", luasandbox_empty_methods);
-	luasandboxsyntaxerror_ce = compat_zend_register_internal_class_ex(&ce, luasandboxfatalerror_ce);
+	luasandboxsyntaxerror_ce = zend_register_internal_class_ex(&ce, luasandboxfatalerror_ce);
 
 	INIT_CLASS_ENTRY(ce, "LuaSandboxMemoryError", luasandbox_empty_methods);
-	luasandboxmemoryerror_ce = compat_zend_register_internal_class_ex(&ce, luasandboxfatalerror_ce);
+	luasandboxmemoryerror_ce = zend_register_internal_class_ex(&ce, luasandboxfatalerror_ce);
 
 	INIT_CLASS_ENTRY(ce, "LuaSandboxErrorError", luasandbox_empty_methods);
-	luasandboxerrorerror_ce = compat_zend_register_internal_class_ex(&ce, luasandboxfatalerror_ce);
+	luasandboxerrorerror_ce = zend_register_internal_class_ex(&ce, luasandboxfatalerror_ce);
 
 	INIT_CLASS_ENTRY(ce, "LuaSandboxTimeoutError", luasandbox_empty_methods);
-	luasandboxtimeouterror_ce = compat_zend_register_internal_class_ex(&ce, luasandboxfatalerror_ce);
+	luasandboxtimeouterror_ce = zend_register_internal_class_ex(&ce, luasandboxfatalerror_ce);
 
 	// Deprecated, for catch blocks only
 	INIT_CLASS_ENTRY(ce, "LuaSandboxEmergencyTimeoutError", luasandbox_empty_methods);
-	luasandboxemergencytimeouterror_ce = compat_zend_register_internal_class_ex(&ce, luasandboxfatalerror_ce);
+	luasandboxemergencytimeouterror_ce = zend_register_internal_class_ex(&ce, luasandboxfatalerror_ce);
 
 	INIT_CLASS_ENTRY(ce, "LuaSandboxFunction", luasandboxfunction_methods);
 	luasandboxfunction_ce = zend_register_internal_class(&ce);
@@ -349,16 +340,12 @@ PHP_MINFO_FUNCTION(luasandbox)
  *
  * "new" handler for the LuaSandbox class
  */
-static object_constructor_ret_t luasandbox_new(zend_class_entry *ce)
+static zend_object * luasandbox_new(zend_class_entry *ce)
 {
 	php_luasandbox_obj * sandbox;
 
 	// Create the internal object
-#if PHP_VERSION_ID < 70300
-	sandbox = (php_luasandbox_obj*)ecalloc(1, sizeof(php_luasandbox_obj) + zend_object_properties_size(ce));
-#else
 	sandbox = (php_luasandbox_obj*)zend_object_alloc(sizeof(php_luasandbox_obj), ce);
-#endif
 
 	zend_object_std_init(&sandbox->std, ce);
 	object_properties_init(&sandbox->std, ce);
@@ -437,16 +424,12 @@ static void luasandbox_free_storage(zend_object *object)
  *
  * "new" handler for the LuaSandboxFunction class.
  */
-static object_constructor_ret_t luasandboxfunction_new(zend_class_entry *ce)
+static zend_object * luasandboxfunction_new(zend_class_entry *ce)
 {
 	php_luasandboxfunction_obj * intern;
 
 	// Create the internal object
-#if PHP_VERSION_ID < 70300
-	intern = (php_luasandboxfunction_obj*)ecalloc(1, sizeof(php_luasandboxfunction_obj) + zend_object_properties_size(ce));
-#else
 	intern = (php_luasandboxfunction_obj*)zend_object_alloc(sizeof(php_luasandboxfunction_obj), ce);
-#endif
 
 	zend_object_std_init(&intern->std, ce);
 	object_properties_init(&intern->std, ce);
@@ -540,7 +523,7 @@ struct luasandbox_load_helper_params {
 	zval *return_value;
 	char *code;
 	char *chunkName;
-	str_param_len_t codeLength;
+	size_t codeLength;
 	int binary;
 };
 
@@ -575,7 +558,7 @@ static int luasandbox_load_helper_protected(lua_State* L) {
 static void luasandbox_load_helper(int binary, INTERNAL_FUNCTION_PARAMETERS)
 {
 	struct luasandbox_load_helper_params p;
-	str_param_len_t chunkNameLength;
+	size_t chunkNameLength;
 	lua_State * L;
 	int have_mark;
 	int was_paused;
@@ -646,8 +629,8 @@ static void luasandbox_load_helper(int binary, INTERNAL_FUNCTION_PARAMETERS)
 PHP_METHOD(LuaSandbox, getVersionInfo)
 {
 	array_init_size(return_value, 2);
-	compat_add_assoc_string(return_value, "LuaSandbox", LUASANDBOX_VERSION);
-	compat_add_assoc_string(return_value, "Lua", LUA_RELEASE);
+	add_assoc_string(return_value, "LuaSandbox", LUASANDBOX_VERSION);
+	add_assoc_string(return_value, "Lua", LUA_RELEASE);
 }
 
 /* }}} */
@@ -767,7 +750,7 @@ static void luasandbox_handle_error(php_luasandbox_obj * sandbox, int status)
 		sandbox->alloc.memory_limit = old_memory_limit;
 		if (lua_pcall(L, 4, 0, 0) == 0) {
 			// Put it in the exception object
-			luasandbox_update_property(ce, zex, "luaTrace", sizeof("luaTrace")-1, ztrace);
+			zend_update_property(ce, Z_OBJ_P(zex), "luaTrace", sizeof("luaTrace")-1, ztrace);
 		} else {
 			// lua_pcall pushed an error on the stack.
 			old_memory_limit = sandbox->alloc.memory_limit;
@@ -784,8 +767,8 @@ static void luasandbox_handle_error(php_luasandbox_obj * sandbox, int status)
 	// We would get Zend to do this, but the code for it is wrapped inside some
 	// very inconvenient interfaces (so inconvenient that Zend itself
 	// duplicates this code in several places).
-	luasandbox_update_property_string(ce, zex, "message", sizeof("message")-1, errorMsg);
-	luasandbox_update_property_long(ce, zex, "code", sizeof("code")-1, status);
+	zend_update_property_string(ce, Z_OBJ_P(zex), "message", sizeof("message")-1, errorMsg);
+	zend_update_property_long(ce, Z_OBJ_P(zex), "code", sizeof("code")-1, status);
 
 	zend_throw_exception_object(zex);
 	lua_pop(L, 1);
@@ -802,7 +785,7 @@ static void luasandbox_handle_error(php_luasandbox_obj * sandbox, int status)
  */
 PHP_METHOD(LuaSandbox, setMemoryLimit)
 {
-	long_param_t limit;
+	zend_long limit;
 	php_luasandbox_obj * intern = GET_LUASANDBOX_OBJ(getThis());
 
 	if (zend_parse_parameters(ZEND_NUM_ARGS(), "l",
@@ -1019,7 +1002,7 @@ static int luasandbox_sort_profile(Bucket *a, Bucket *b) /* {{{ */
  */
 PHP_METHOD(LuaSandbox, getProfilerFunctionReport)
 {
-	long_param_t units = LUASANDBOX_SECONDS;
+	zend_long units = LUASANDBOX_SECONDS;
 	php_luasandbox_obj * sandbox = GET_LUASANDBOX_OBJ(getThis());
 	if (zend_parse_parameters(ZEND_NUM_ARGS(), "|l", &units) == FAILURE) {
 		RETURN_FALSE;
@@ -1041,11 +1024,7 @@ PHP_METHOD(LuaSandbox, getProfilerFunctionReport)
 	}
 
 	// Sort the input array in descending order of time usage
-#if PHP_VERSION_ID < 80000
-	zend_hash_sort(counts, (compare_func_t)luasandbox_sort_profile, 0);
-#else
 	zend_hash_sort(counts, luasandbox_sort_profile, 0);
-#endif
 
 	array_init_size(return_value, zend_hash_num_elements(counts));
 
@@ -1135,9 +1114,9 @@ struct LuaSandbox_callFunction_params {
 	zval *return_value;
 
 	char *name;
-	str_param_len_t nameLength;
+	size_t nameLength;
 	int numArgs;
-	star_param_t args;
+	zval * args;
 };
 
 static int LuaSandbox_callFunction_protected(lua_State* L) {
@@ -1335,7 +1314,7 @@ struct LuaSandboxFunction_call_params {
 	zval *return_value;
 	php_luasandboxfunction_obj *func;
 	int numArgs;
-	star_param_t args;
+	zval * args;
 };
 
 static int LuaSandboxFunction_call_protected(lua_State* L) {
@@ -1454,7 +1433,7 @@ int luasandbox_call_lua(php_luasandbox_obj * sandbox, zval * sandbox_zval,
  * to an array containing all the results.
  */
 static void luasandbox_call_helper(lua_State * L, zval * sandbox_zval, php_luasandbox_obj * sandbox,
-	star_param_t args, int numArgs, zval * return_value)
+	zval * args, int numArgs, zval * return_value)
 {
 	// Save the top position
 	int origTop = lua_gettop(L);
@@ -1609,7 +1588,7 @@ php_luasandbox_obj * luasandbox_get_php_obj(lua_State * L)
 
 struct LuaSandbox_registerLibrary_params {
 	char *libname;
-	str_param_len_t libname_len;
+	size_t libname_len;
 	HashTable *functions;
 };
 
@@ -1747,7 +1726,7 @@ int luasandbox_call_php(lua_State * L)
 	fci.retval = &retval;
 
 	int args_failed = 0;
-	star_param_t args;
+	zval * args;
 
 	// Make an array of zvals to hold the arguments
 	args = (zval *)ecalloc(top, sizeof(zval));
@@ -1813,7 +1792,7 @@ int luasandbox_call_php(lua_State * L)
 		zval exception, rv;
 		ZVAL_OBJ(&exception, EG(exception));
 		zend_class_entry * ce = Z_OBJCE(exception);
-		zval * zmsg = luasandbox_read_property(ce, &exception, "message", sizeof("message")-1, 1, &rv);
+		zval * zmsg = zend_read_property(ce, Z_OBJ(exception), "message", sizeof("message")-1, 1, &rv);
 
 		if (zmsg && Z_TYPE_P(zmsg) == IS_STRING) {
 			lua_pushlstring(L, Z_STRVAL_P(zmsg), Z_STRLEN_P(zmsg));

@@ -14,7 +14,6 @@
 #include "php_luasandbox.h"
 #include "zend_exceptions.h"
 
-#include "luasandbox_compat.h"
 #include "luasandbox_lua_compat.h"
 
 static void luasandbox_throw_runtimeerror(lua_State * L, zval * sandbox_zval, const char *message);
@@ -741,14 +740,14 @@ void luasandbox_throw_runtimeerror(lua_State * L, zval * sandbox_zval, const cha
 
 	luasandbox_push_structured_trace(L, 1);
 	luasandbox_lua_to_zval(ztrace, L, -1, sandbox_zval, NULL);
-	luasandbox_update_property(luasandboxruntimeerror_ce, zex, "luaTrace", sizeof("luaTrace")-1, ztrace);
+	zend_update_property(luasandboxruntimeerror_ce, Z_OBJ_P(zex), "luaTrace", sizeof("luaTrace")-1, ztrace);
 	zval_ptr_dtor(&zvtrace);
 
 	lua_pop(L, 1);
 
-	luasandbox_update_property_string(luasandboxruntimeerror_ce, zex,
+	zend_update_property_string(luasandboxruntimeerror_ce, Z_OBJ_P(zex),
 		"message", sizeof("message")-1, message);
-	luasandbox_update_property_long(luasandboxruntimeerror_ce, zex, "code", sizeof("code")-1, -1);
+	zend_update_property_long(luasandboxruntimeerror_ce, Z_OBJ_P(zex), "code", sizeof("code")-1, -1);
 	zend_throw_exception_object(zex);
 }
 /* }}} */

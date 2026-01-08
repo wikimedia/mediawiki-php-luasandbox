@@ -1,4 +1,4 @@
-LuaSandbox is an extension for PHP 7 and PHP 8 to allow safely
+LuaSandbox is an extension for PHP 8.2 or later to allow safely
 running untrusted Lua code from within PHP, which will generally
 be faster than shelling out to a Lua binary and using inter-process
 communication.
