@@ -1,5 +1,15 @@
 --TEST--
 profiler
+--SKIPIF--
+<?php
+if ( !extension_loaded( "luasandbox" ) ) {
+	die( "skip luasandbox is not available" );
+}
+// Limits and the profiler share one build-time switch (T240664).
+if ( !( new LuaSandbox )->enableProfiler( 0.02 ) ) {
+	die( "skip CPU timers are not supported on this platform" );
+}
+?>
 --FILE--
 <?php
 

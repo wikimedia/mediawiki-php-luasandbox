@@ -47,14 +47,29 @@ if test "$PHP_LUASANDBOX" != "no"; then
 
 	PKG_CHECK_MODULES([LUA], [$LUA_MODULE])
 
-	dnl Timers require real-time and pthread library on Linux and not
-	dnl supported on other platforms
+	dnl CPU limits and the profiler need POSIX timers on a per-thread CPU
+	dnl clock. macOS has clock_gettime() but no timer_t, so it builds without
+	dnl them. https://phabricator.wikimedia.org/T240664
+	luasandbox_timers=yes
+
 	AC_SEARCH_LIBS([timer_create], [rt], [
 		PHP_EVAL_LIBLINE($LIBS, LUASANDBOX_SHARED_LIBADD)
-	])
+	], [luasandbox_timers=no])
+	AC_SEARCH_LIBS([pthread_getcpuclockid], [pthread rt], [
+		PHP_EVAL_LIBLINE($LIBS, LUASANDBOX_SHARED_LIBADD)
+	], [luasandbox_timers=no])
 	AC_SEARCH_LIBS([sem_init], [pthread], [
 		PHP_EVAL_LIBLINE($LIBS, LUASANDBOX_SHARED_LIBADD)
-	])
+	], [luasandbox_timers=no])
+
+	AC_MSG_CHECKING([whether CPU time limits are supported])
+	AC_MSG_RESULT([$luasandbox_timers])
+	if test "$luasandbox_timers" = "yes"; then
+		AC_DEFINE([HAVE_LUASANDBOX_TIMERS], [1],
+			[Define to 1 if POSIX timers usable for CPU time limits are available])
+	else
+		AC_MSG_WARN([No POSIX timers: building without CPU limits or profiler.])
+	fi
 
 	dnl LUA_LIBS and LUA_CFLAGS interprets them:
 	PHP_EVAL_INCLINE($LUA_CFLAGS)

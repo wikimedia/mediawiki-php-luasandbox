@@ -6,6 +6,19 @@ communication.
 This extension has documentation in three different formats. When updating
 the documentation in one place, remember to update the others as well.
 
+## Platform support
+
+The CPU time limit (`LuaSandbox::setCPULimit()`) and the profiler
+(`LuaSandbox::enableProfiler()`) are built on POSIX per-process timers and a
+per-thread CPU clock. `configure` probes for these, and reports the result as
+`checking whether CPU time limits are supported`.
+
+Where they are unavailable -- macOS, which has `clock_gettime()` but no
+`timer_t`, and Windows -- the extension still builds, but `setCPULimit()` has
+no effect, `getCPUUsage()` returns 0 and `enableProfiler()` returns false.
+Untrusted Lua code can then loop forever, so such a build is for development
+only. Tracked in [T240664](https://phabricator.wikimedia.org/T240664).
+
 ## On-wiki documentation
 
 Installation of the extension and some examples are documented

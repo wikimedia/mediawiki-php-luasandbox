@@ -2,15 +2,21 @@
 #ifndef PHP_LUASANDBOX_H
 #define PHP_LUASANDBOX_H
 
-#ifdef CLOCK_REALTIME
+#include <time.h>
+
+/* Set by configure when POSIX timers are usable; otherwise timer.c compiles
+ * to no-ops. This tested CLOCK_REALTIME until macOS 10.12 added it without
+ * timer_t. https://phabricator.wikimedia.org/T240664
+ */
+#ifdef HAVE_LUASANDBOX_TIMERS
 #	ifdef CLOCK_THREAD_CPUTIME_ID
 #		define LUASANDBOX_CLOCK_ID CLOCK_THREAD_CPUTIME_ID
 #	else
 #		define LUASANDBOX_CLOCK_ID CLOCK_REALTIME
 #	endif
-#else /*CLOCK_REALTIME*/
+#else /*HAVE_LUASANDBOX_TIMERS*/
 #	define LUASANDBOX_NO_CLOCK
-#endif /*CLOCK_REALTIME*/
+#endif /*HAVE_LUASANDBOX_TIMERS*/
 
 #include <lua.h>
 #include <lualib.h>
