@@ -684,7 +684,6 @@ static int luasandbox_safe_trace_to_zval(lua_State* L) {
 static void luasandbox_handle_error(php_luasandbox_obj * sandbox, int status)
 {
 	lua_State * L = sandbox->state;
-	const char * errorMsg;
 	zend_class_entry * ce;
 	zval *zex, *ztrace;
 	size_t old_memory_limit;
@@ -703,14 +702,17 @@ static void luasandbox_handle_error(php_luasandbox_obj * sandbox, int status)
 	// the fetch doesn't raise a memory error.
 	old_memory_limit = sandbox->alloc.memory_limit;
 	sandbox->alloc.memory_limit = (size_t)-1;
-	errorMsg = luasandbox_error_to_string(L, -1);
+
+	// Copy the error message before Lua is re-entered
+	zval zmsg;
+	ZVAL_STRING(&zmsg, luasandbox_error_to_string(L, -1));
 	sandbox->alloc.memory_limit = old_memory_limit;
 
 	switch (status) {
 		case LUA_ERRRUN:
 		default:
 			if (luasandbox_is_fatal(L, -1)) {
-				if (!strcmp(errorMsg, luasandbox_timeout_message)) {
+				if (!strcmp(Z_STRVAL(zmsg), luasandbox_timeout_message)) {
 					ce = luasandboxtimeouterror_ce;
 				} else {
 					ce = luasandboxfatalerror_ce;
@@ -767,11 +769,12 @@ static void luasandbox_handle_error(php_luasandbox_obj * sandbox, int status)
 	// We would get Zend to do this, but the code for it is wrapped inside some
 	// very inconvenient interfaces (so inconvenient that Zend itself
 	// duplicates this code in several places).
-	zend_update_property_string(ce, Z_OBJ_P(zex), "message", sizeof("message")-1, errorMsg);
+	zend_update_property(ce, Z_OBJ_P(zex), "message", sizeof("message")-1, &zmsg);
 	zend_update_property_long(ce, Z_OBJ_P(zex), "code", sizeof("code")-1, status);
 
 	zend_throw_exception_object(zex);
 	lua_pop(L, 1);
+	zval_ptr_dtor(&zmsg);
 }
 /* }}} */
 
