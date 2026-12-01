@@ -1,3 +1,9 @@
+## 4.2.0 (2026-12-03)
+* Add PHP 8.6 support
+* Require at least PHP 8.2
+* Add support for building against Lua 5.4
+* Fix possible use-after-free when handling a Lua error ([T446397](https://phabricator.wikimedia.org/T446397))
+
 ## 4.1.4 (2026-07-30)
 * Migrate from PECL to PIE ([T423562](https://phabricator.wikimedia.org/T423562))
 
