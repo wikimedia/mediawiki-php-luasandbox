@@ -1,3 +1,6 @@
+## 4.2.1 (2026-12-03)
+* Fix build failure on 32-bit platforms
+
 ## 4.2.0 (2026-12-03)
 * Add PHP 8.6 support
 * Require at least PHP 8.2
