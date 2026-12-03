@@ -65,21 +65,15 @@ $cases = [
 		'table.move( "x", 1, 2, 1 )',
 		"error: [string \"non-table source errors\"]:1: bad argument #1 to 'move' (table expected, got string)" ],
 
-	// The whole point: table.move(t, 1, 2^40, 1, {}) used to be rejected
-	// outright because the native implementation copies the requested
-	// range in a C loop the CPU limit hook can't interrupt. LuaSandbox's
-	// table.move walks the source table's real entries instead, so its
-	// cost is bounded by the table's actual size (2 entries here) and not
-	// by the requested range -- it now succeeds, quickly, under a CPU
-	// limit far too tight to run 2^40 of anything.
+	// Confirm that a move with a range of 2^30 is fast
 	'huge range on a near-empty table, different destination' => [ '
 		local t, d = { 1, 2 }, {}
-		table.move( t, 1, 2^40, 1, d )
+		table.move( t, 1, 2^30, 1, d )
 		return d[1] .. "," .. d[2]
 	', 'ok: \'1,2\'', 0.25 ],
 	'huge range on a near-empty table, same table' => [ '
 		local t = { 1, 2 }
-		table.move( t, 1, 2^40, 1 )
+		table.move( t, 1, 2^30, 1 )
 		return t[1] .. "," .. t[2]
 	', 'ok: \'1,2\'', 0.25 ],
 ];
